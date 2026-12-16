@@ -1,0 +1,94 @@
+# Bản Việt hóa (Vu Tung): mỗi 3 giờ kiểm tra release mới của skuza-oss/vodka,
+# merge vào main, build và phát hành cùng tag trên repo này.
+name: Sync upstream & release
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Build lại kể cả khi release đã tồn tại'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-release
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: windows-2025
+    timeout-minutes: 340
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: skuza-oss/vodka
+    steps:
+      - name: Check upstream release
+        id: up
+        run: |
+          $tag = gh api "repos/$env:UPSTREAM/releases/latest" --jq .tag_name
+          if (-not $tag) { throw 'Could not read the upstream release.' }
+          gh release view $tag -R $env:GITHUB_REPOSITORY *> $null
+          $exists = $LASTEXITCODE -eq 0
+          $global:LASTEXITCODE = 0
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "skip=$($exists -and '${{ inputs.force }}' -ne 'true')".ToLower() >> $env:GITHUB_OUTPUT
+          Write-Host "Upstream $tag, already released here: $exists"
+
+      - uses: actions/checkout@v4
+        if: steps.up.outputs.skip != 'true'
+        with:
+          fetch-depth: 0
+          # Upstream đôi khi sửa .github/workflows: GITHUB_TOKEN không được push các file đó,
+          # nên cần secret SYNC_TOKEN (token có quyền repo + workflow).
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Merge upstream ${{ steps.up.outputs.tag }}
+        if: steps.up.outputs.skip != 'true'
+        run: |
+          $tag = '${{ steps.up.outputs.tag }}'
+          git config user.name 'Vu Tung'
+          git config user.email '${{ github.repository_owner }}@users.noreply.github.com'
+          git fetch --no-tags "https://github.com/$env:UPSTREAM.git" "refs/tags/${tag}:refs/upstream/${tag}"
+          if ($LASTEXITCODE -ne 0) { throw 'Fetching the upstream tag failed.' }
+          git merge --no-edit -m "Merge upstream $tag" "refs/upstream/$tag"
+          if ($LASTEXITCODE -ne 0) { throw "Merge conflict with upstream $tag: resolve it on main by hand, then run this workflow again." }
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { throw 'Pushing main failed.' }
+
+      - uses: actions/setup-node@v4
+        if: steps.up.outputs.skip != 'true'
+        with:
+          node-version: '24'
+
+      - name: Build release
+        if: steps.up.outputs.skip != 'true'
+        shell: powershell
+        run: |
+          npm install --global pnpm@11.21.0
+          if (-not (Get-Command makensis.exe -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis -y --no-progress
+          }
+          rustup show active-toolchain
+          .\scripts\build-release.ps1
+
+      - name: Publish release
+        if: steps.up.outputs.skip != 'true'
+        run: |
+          $tag = '${{ steps.up.outputs.tag }}'
+          $notes = "Bản Việt hóa của VODKA $tag — made by Vu Tung.`n`nDựa trên [VODKA](https://github.com/$env:UPSTREAM/releases/tag/$tag) của skuza (GPL-3.0). Mã nguồn: https://github.com/$env:GITHUB_REPOSITORY"
+          $assets = @('dist/vodka-win64.zip', 'dist/VODKA-Setup.exe', 'dist/SHA256SUMS.txt') | Where-Object { Test-Path $_ }
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+          } else {
+            gh release create $tag @assets --target (git rev-parse HEAD) --title "VODKA $tag (Tiếng Việt)" --notes $notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed.' }

@@ -1,5 +1,7 @@
 # VODKA
 
+> **Bản Việt hóa — made by Vu Tung.** Launcher có thêm tiếng Việt (mặc định), tự cập nhật từ [MaricoJimmy/vodka_viethoa](https://github.com/MaricoJimmy/vodka_viethoa/releases). Dựa trên VODKA của skuza, giấy phép GPL-3.0; mọi bản quyền gốc được giữ nguyên.
+
 **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
 
 VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply and focuses on pushing rendered frame rates, VRAM stability, and effortless PC setup.
