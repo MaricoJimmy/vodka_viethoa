@@ -59,7 +59,7 @@ jobs:
           git fetch --no-tags "https://github.com/$env:UPSTREAM.git" "refs/tags/${tag}:refs/upstream/${tag}"
           if ($LASTEXITCODE -ne 0) { throw 'Fetching the upstream tag failed.' }
           git merge --no-edit -m "Merge upstream $tag" "refs/upstream/$tag"
-          if ($LASTEXITCODE -ne 0) { throw "Merge conflict with upstream $tag: resolve it on main by hand, then run this workflow again." }
+          if ($LASTEXITCODE -ne 0) { throw "Merge conflict with upstream ${tag}: resolve it on main by hand, then run this workflow again." }
           git push origin HEAD:main
           if ($LASTEXITCODE -ne 0) { throw 'Pushing main failed.' }
 
