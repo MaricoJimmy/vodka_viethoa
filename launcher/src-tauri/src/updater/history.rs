@@ -150,7 +150,7 @@ fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
 fn list(source: Source) -> Result<Vec<UpdateInfo>> {
     let suffix = match source {
         Source::GitHub => "?per_page=100",
-        Source::Mirror => "?limit=100",
+        Source::Mirror => "/list",
     };
     Ok(eligible(source, fetch(source, suffix)?))
 }

@@ -92,3 +92,26 @@ jobs:
             gh release create $tag @assets --target (git rev-parse HEAD) --title "VODKA $tag (Tiếng Việt)" --notes $notes
           }
           if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed.' }
+
+      # Bản sao JSON của release trên nhánh release-meta: launcher đọc qua raw.githubusercontent.com
+      # khi API GitHub từ chối (giới hạn 60 lần/giờ, hay gặp khi bật VPN như 1.1.1.1/WARP).
+      - name: Publish release metadata
+        env:
+          PUSH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $meta = Join-Path $env:RUNNER_TEMP 'release-meta'
+          New-Item -ItemType Directory -Force (Join-Path $meta 'tags') | Out-Null
+          gh api "repos/$repo/releases/latest" > (Join-Path $meta 'latest')
+          if ($LASTEXITCODE -ne 0) { Write-Host 'No release yet.'; exit 0 }
+          gh api "repos/$repo/releases?per_page=100" > (Join-Path $meta 'list')
+          foreach ($tag in (gh api "repos/$repo/releases?per_page=100" --jq '.[].tag_name')) {
+            gh api "repos/$repo/releases/tags/$tag" > (Join-Path $meta "tags/$tag")
+          }
+          Set-Location $meta
+          git init -q -b release-meta
+          git -c user.name='Vu Tung' -c user.email='${{ github.repository_owner }}@users.noreply.github.com' commit -q --allow-empty -m 'Release metadata'
+          git add -A
+          git -c user.name='Vu Tung' -c user.email='${{ github.repository_owner }}@users.noreply.github.com' commit -q --amend -m 'Release metadata'
+          git push -q -f "https://x-access-token:$env:PUSH_TOKEN@github.com/$repo.git" release-meta
+          if ($LASTEXITCODE -ne 0) { throw 'Pushing release metadata failed.' }

@@ -52,14 +52,16 @@ impl Source {
     fn name(self) -> &'static str {
         match self {
             Source::GitHub => "GitHub",
-            Source::Mirror => "git.gtahub.st",
+            Source::Mirror => "raw.githubusercontent.com",
         }
     }
 
     fn api(self) -> &'static str {
         match self {
             Source::GitHub => "https://api.github.com/repos/MaricoJimmy/vodka_viethoa/releases",
-            Source::Mirror => "https://api.github.com/repos/MaricoJimmy/vodka_viethoa/releases",
+            // Bản sao JSON của release do workflow ghi vào nhánh release-meta: không bị giới hạn
+            // 60 lần/giờ của API GitHub, vốn hay hết khi người dùng chung IP VPN (1.1.1.1/WARP).
+            Source::Mirror => "https://raw.githubusercontent.com/MaricoJimmy/vodka_viethoa/release-meta",
         }
     }
 
@@ -265,6 +267,7 @@ fn allowed_update_url(url: &str) -> bool {
             | "release-assets.githubusercontent.com"
             | "uploads.github.com"
             | "git.gtahub.st"
+            | "raw.githubusercontent.com"
     )
 }
 
@@ -307,7 +310,7 @@ pub fn check() -> Result<UpdateInfo> {
     match check_source(Source::GitHub) {
         Ok(info) => Ok(info),
         Err(github) => check_source(Source::Mirror).map_err(|mirror| {
-            anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
+            anyhow!("Could not check for updates. GitHub: {github:#}. raw.githubusercontent.com: {mirror:#}")
         }),
     }
 }
