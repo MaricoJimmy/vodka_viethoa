@@ -178,7 +178,7 @@ impl Default for Theme {
 
 pub(crate) use crate::platform::system_language;
 fn default_language() -> String {
-    "auto".into()
+    "vi".into()
 }
 
 pub const SUPPORTED_LANGUAGES: &[&str] = &[
