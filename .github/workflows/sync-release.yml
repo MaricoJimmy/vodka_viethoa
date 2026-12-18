@@ -59,7 +59,19 @@ jobs:
           git fetch --no-tags "https://github.com/$env:UPSTREAM.git" "refs/tags/${tag}:refs/upstream/${tag}"
           if ($LASTEXITCODE -ne 0) { throw 'Fetching the upstream tag failed.' }
           git merge --no-edit -m "Merge upstream $tag" "refs/upstream/$tag"
-          if ($LASTEXITCODE -ne 0) { throw "Merge conflict with upstream ${tag}: resolve it on main by hand, then run this workflow again." }
+          if ($LASTEXITCODE -ne 0) {
+            # Test không nằm trong bản phát hành: xung đột ở đó thì lấy bản của upstream.
+            $conflicts = @(git diff --name-only --diff-filter=U)
+            $manual = @($conflicts | Where-Object { $_ -notlike 'launcher/tests/*' })
+            if (-not $conflicts -or $manual) {
+              throw "Merge conflict with upstream ${tag} in: $($manual -join ', '). Resolve it on main by hand, then run this workflow again."
+            }
+            git checkout --theirs -- @conflicts
+            if ($LASTEXITCODE -ne 0) { throw 'Taking the upstream tests failed.' }
+            git add -- @conflicts
+            git commit --no-edit
+            if ($LASTEXITCODE -ne 0) { throw 'Committing the merge failed.' }
+          }
           git push origin HEAD:main
           if ($LASTEXITCODE -ne 0) { throw 'Pushing main failed.' }
 
