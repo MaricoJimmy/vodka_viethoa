@@ -1,0 +1,19 @@
+/* Bản Việt hóa: font Archivo đi kèm không có đủ dấu tiếng Việt (ạ, ế, ữ…), nên dùng Segoe UI. */
+:root[lang="vi"] {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+:root[lang="vi"] :is(.nv, .look span, #topbar-launch) {
+  font-family: var(--font-display);
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.brand-text small {
+  font: 600 10px/1 "Segoe UI", system-ui, sans-serif;
+  color: var(--fg);
+  opacity: 0.7;
+  white-space: nowrap;
+}
