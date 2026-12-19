@@ -42,6 +42,11 @@ jobs:
           "skip=$($exists -and '${{ inputs.force }}' -ne 'true')".ToLower() >> $env:GITHUB_OUTPUT
           Write-Host "Upstream $tag, already released here: $exists"
 
+      # Giữ xuống dòng LF như upstream: file đi kèm shader được đóng gói nguyên văn và có mã kiểm tra.
+      - name: Keep LF line endings
+        if: steps.up.outputs.skip != 'true'
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
         if: steps.up.outputs.skip != 'true'
         with:
@@ -64,6 +69,24 @@ jobs:
           git config user.email '${{ github.repository_owner }}@users.noreply.github.com'
           bash viethoa/sync.sh '${{ steps.up.outputs.tag }}'
           git push origin HEAD:main
+
+      # DXC trên runner khác bản upstream dùng nên shader tự biên dịch không khớp SHADER_PACK_SHA256.
+      # Đặt sẵn gói shader chính thức của upstream: build.rs thấy file mới hơn nguồn nên không biên dịch
+      # lại, còn build-release.ps1 vẫn kiểm tra mã SHA-256 của cả gói.
+      - name: Use the upstream shader pack
+        if: steps.up.outputs.skip != 'true'
+        run: |
+          $up = Join-Path $env:RUNNER_TEMP 'upstream'
+          gh release download '${{ steps.up.outputs.tag }}' -R $env:UPSTREAM -p vodka-win64.zip -p SHA256SUMS.txt -D $up
+          if ($LASTEXITCODE -ne 0) { throw 'Downloading the upstream release failed.' }
+          $hash = (Get-FileHash "$up/vodka-win64.zip").Hash
+          if (-not (Select-String -LiteralPath "$up/SHA256SUMS.txt" -Pattern "^$hash\s+\*?vodka-win64\.zip$")) { throw 'Upstream ZIP checksum mismatch.' }
+          Expand-Archive "$up/vodka-win64.zip" "$up/x"
+          $pack = @(Get-ChildItem "$up/x" -Recurse -Directory -Filter shader-replace)
+          if ($pack.Count -ne 1) { throw 'Expected one shader-replace folder in the upstream ZIP.' }
+          New-Item -ItemType Directory -Force target | Out-Null
+          Copy-Item $pack[0].FullName target/shader-replace -Recurse
+          Get-ChildItem target/shader-replace -Recurse -File | ForEach-Object { $_.LastWriteTimeUtc = [DateTime]::UtcNow }
 
       - name: Build release
         if: steps.up.outputs.skip != 'true'
